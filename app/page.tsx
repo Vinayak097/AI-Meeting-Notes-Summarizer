@@ -1,6 +1,6 @@
 'use client'
 import { useRef, useState } from 'react'
-import { start } from 'repl'
+
 
 export default function Page() {
   const fileRef = useRef<HTMLInputElement|null>(null)
@@ -37,8 +37,9 @@ export default function Page() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Failed')
       setSummary(data.summary || '')
-    } catch (e: any) {
-      alert(e.message)
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : String(e);
+      alert(msg)
     } finally {
       setLoading(false)
       if(refshare.current){
@@ -64,8 +65,9 @@ export default function Page() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Failed to send')
       alert('Email sent!')
-    } catch (e: any) {
-      alert(e.message)
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : String(e);
+      alert(msg)
     } finally {
       setSending(false)
     }
@@ -74,7 +76,8 @@ export default function Page() {
   // Super tiny Markdown → HTML (bold/italics/headings/lists); basic for emails.
   function markdownToBasicHtml(md: string) {
     // Escape HTML
-    const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;'} as any)[c])
+  const entityMap: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;' }
+  const esc = (s: string) => s.replace(/[&<>]/g, (c) => entityMap[c] ?? c)
     let h = esc(md)
     h = h.replace(/^###\s(.+)$/gm, '<h3>$1</h3>')
          .replace(/^##\s(.+)$/gm, '<h2>$1</h2>')
