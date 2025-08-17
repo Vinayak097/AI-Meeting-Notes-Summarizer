@@ -5,6 +5,13 @@
   --foreground: #171717;
 }
 
+button{
+  cursor: pointer;
+}
+.border{
+  border-color: #d6c8c8c4;
+  outline: none;
+}
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

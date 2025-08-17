@@ -1,103 +1,152 @@
-import Image from "next/image";
+'use client'
+import { useRef, useState } from 'react'
+import { start } from 'repl'
 
-export default function Home() {
+export default function Page() {
+  const fileRef = useRef<HTMLInputElement|null>(null)
+  const [transcript, setTranscript] = useState('')
+  const [prompt, setPrompt] = useState('Summarize in concise bullet points. Include Action Items at the end.')
+  const [summary, setSummary] = useState('')
+  const [sending, setSending] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [emails, setEmails] = useState('') // comma-separated
+  const [subject, setSubject] = useState('')
+  const refshare=useRef<HTMLDivElement|null>(null)
+
+  
+
+  const onFile = async (f: File) => {
+    const text = await f.text()
+    setTranscript(text)
+  }
+
+  const handleUpload = () => {
+    const f = fileRef.current?.files?.[0]
+    if (f) onFile(f)
+  }
+
+  const generate = async () => {
+    if (!transcript.trim()) return alert('Add a transcript')
+    setLoading(true)
+    try {
+      const res = await fetch('/api/summarize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ transcript, prompt }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed')
+      setSummary(data.summary || '')
+    } catch (e: any) {
+      alert(e.message)
+    } finally {
+      setLoading(false)
+      if(refshare.current){
+        refshare.current.scrollIntoView({behavior:"smooth" , block:"start"})
+      } 
+    }
+  }
+
+  const share = async () => {
+    if (!summary.trim()) return alert('Generate or paste a summary first')
+    const to = emails.split(',').map(e => e.trim()).filter(Boolean)
+    if (to.length === 0) return alert('Add at least one recipient email')
+
+    setSending(true)
+   
+    
+    try {
+      const res = await fetch('/api/share', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to, subject:subject?subject:"Meeting Summary", html: markdownToBasicHtml(summary) }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed to send')
+      alert('Email sent!')
+    } catch (e: any) {
+      alert(e.message)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  // Super tiny Markdown → HTML (bold/italics/headings/lists); basic for emails.
+  function markdownToBasicHtml(md: string) {
+    // Escape HTML
+    const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;'} as any)[c])
+    let h = esc(md)
+    h = h.replace(/^###\s(.+)$/gm, '<h3>$1</h3>')
+         .replace(/^##\s(.+)$/gm, '<h2>$1</h2>')
+         .replace(/^#\s(.+)$/gm, '<h1>$1</h1>')
+         .replace(/^\s*[-*]\s(.+)$/gm, '<li>$1</li>')
+         .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+         .replace(/\*(.+?)\*/g, '<i>$1</i>')
+    // Wrap list items
+    if (/<li>/.test(h)) h = h.replace(/(<li>[\s\S]*?<\/li>)/g, '<ul>$1</ul>')
+    // Paragraphs
+    h = h.replace(/^(?!<h\d|<ul|<li)(.+)$/gm, '<p>$1</p>')
+    return `<div>${h}</div>`
+  }
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+    <div style={{ padding: 16, maxWidth: 920, margin: '0 auto', display: 'grid', gap: 12 }}>
+      <h1 className='text-center text-xl'>AI Meeting Notes Summarizer</h1>
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
-        </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+      <label>Transcript (paste or upload .txt)</label>
+      <textarea
+      className='border p-4'
+        value={transcript}
+        onChange={e => setTranscript(e.target.value)}
+        rows={10}
+        style={{ width: '100%' }}
+        placeholder="Paste transcript here..."
+      />
+      <input className='border cursor-pointer p-2' type="file" accept=".txt" ref={fileRef} onChange={handleUpload} />
+
+      <label className='mt-2'>Custom instruction</label>
+      <textarea
+        className='border px-2'
+        value={prompt}
+        onChange={e => setPrompt(e.target.value)}
+        
+        style={{ width: '100%' }}
+        placeholder="e.g., Summarize in bullet points for executives; highlight only action items.."
+      />
+
+      <button className='p-2 border w-fit rounded-lg px-4  mx-auto ' onClick={generate} disabled={loading}>
+        {loading ? 'Generating…' : 'Generate Summary'}
+      </button>
+      
+      <div  ref={refshare} className=' duration-300 transition-all'>
+      <label className='mt-6'>Editable summary (you can tweak before sharing)</label>
+      <textarea
+        className='border p-2'
+        value={summary}
+        onChange={e => setSummary(e.target.value)}
+        rows={12}
+        style={{ width: '100%', fontFamily: 'inherit' }}
+        placeholder="Summary will appear here…"
+      />
+
+      <div className='mt-4' style={{ display: 'grid', gap: 8 }}>
+        <input
+        className='border p-2'
+          value={subject}
+          onChange={e => setSubject(e.target.value)}
+          placeholder="Email subject default( 'Meeting Summary' )"
+        />
+        <input
+          className='p-2 border '
+          value={emails}
+          onChange={e => setEmails(e.target.value)} 
+          placeholder="Recipients (comma-separated)"
+        />
+        <button className='w-fit rounded-lg mx-auto  px-4 py-2 border' onClick={share} disabled={sending}>
+          {sending ? 'Sending…' : 'Share via Email'}
+        </button> 
+      </div>
+      </div>
     </div>
-  );
+  )
 }
